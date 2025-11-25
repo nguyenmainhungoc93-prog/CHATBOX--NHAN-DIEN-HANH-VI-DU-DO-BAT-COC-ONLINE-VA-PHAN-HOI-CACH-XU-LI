@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chatbot Demo – Nhận Diện Nguy Hiểm Online (A+B+E+F) - Full AI</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #eef2f7; margin: 0; padding: 20px; }
+    .wrap { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 480px 1fr; gap: 20px; }
+    .panel { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+    .chat-container { display:flex; flex-direction:column; height: 700px; }
+    .chat-header { background:#1976d2; color:#fff; padding:12px; border-radius:8px; text-align:center; font-weight:bold; }
+    .chat-box { padding:12px; background:#fafafa; flex:1; overflow:auto; margin-top:12px; border-radius:8px; }
+    .bot, .user { margin-bottom:10px; padding:10px 12px; border-radius:10px; max-width:80%; line-height:1.4; white-space:pre-wrap; }
+    .bot { background:#e3f2fd; align-self:flex-start; }
+    .user { background:#c8e6c9; align-self:flex-end; }
+    .input-area { display:flex; gap:8px; margin-top:12px; }
+    .risk-score { font-size:13px; background:#fff3cd; color:#7c5a00; padding:4px 8px; border-radius:6px; margin-top:4px; display:inline-block; }
+    .keywords { font-size:13px; margin-top:6px; }
+    mark { background: #ffcccc; padding:2px; border-radius:4px; }
+
+    #stats { line-height:1.6; font-size:14px; }
+    .scenario-box { margin-top:12px; padding:12px; border-radius:8px; background:#f1f8ff; border:1px solid #cce5ff; }
+    .scenario-btn { padding:8px 12px; background:#1976d2; color:#fff; border:none; border-radius:6px; cursor:pointer; margin-top:6px; }
+  
+/* MOBILE RESPONSIVE */
+@media (max-width: 768px){
+  .wrap { grid-template-columns: 1fr !important; }
+  .chat-container { height: 500px !important; }
+}
+
+/* BIG MOBILE BUTTONS */
+@media (max-width: 768px){
+  #sendBtn, .scenario-btn {
+    padding: 16px !important;
+    font-size: 18px !important;
+    border-radius: 10px !important;
+  }
+  #userInput {
+    padding: 16px !important;
+    font-size: 18px !important;
+  }
+  .input-area {
+    gap: 12px !important;
+  }
+}
+
+</style>
+</head>
+<body>
+  <div class="wrap">
+
+    <!-- CHATBOX -->
+    <div class="panel">
+      <div class="chat-container">
+        <div class="chat-header">Chatbot Demo – Nhận Diện Hành Vi Nguy Hiểm Online (Full-AI)</div>
+        <div id="chatBox" class="chat-box"></div>
+
+        <div class="input-area">
+          <input id="userInput" type="text" placeholder="Nhập câu hỏi của bạn..." />
+          <button id="sendBtn">Gửi</button>
+        </div>
+
+        <button class="scenario-btn" id="challengeBtn">🎯 Tạo Tình Huống Thử Thách</button>
+        <div id="scenarioBox" class="scenario-box" style="display:none;"></div>
+      </div>
+    </div>
+
+    <!-- STATS PANEL -->
+    <div class="panel">
+      <h3>📊 Thống Kê Nhận Diện Tình Huống</h3>
+      <div id="stats">Chưa có dữ liệu.</div>
+      <hr />
+      <div style="margin-top:8px;color:#374151;font-size:14px;">Gợi ý: Nhập câu học sinh nhận được, bot sẽ phân tích nhiều câu, đánh giá rủi ro, highlight từ khóa và gợi ý phản hồi.</div>
+    </div>
+
+  </div>
+
+<script>
+// =====================
+// Full-AI logic (integrated)
+// - Fuzzy Matching
+// - Semantic Matching
+// - AI Reply Generator (smartReply)
+// - Multi-Sentence Analyzer (analyzeLongText)
+// - 1000+ scenario generator (generateBulkScenarios)
+// - Challenge mode, stats, highlight, risk score
+// =====================
+
+// Stats
+let stats = {
+  meet: 0, photos: 0, info: 0, kidnap: 0, money: 0, gift: 0, grooming: 0, otp: 0,
+  hack: 0, fakeTeacher: 0, fakeFriend: 0, seduce: 0, blackmail: 0, stalk: 0,
+  job: 0, game: 0, escort: 0, fakeOffer: 0, privacy: 0, sexual: 0, unknown: 0
+};
+
+function updateStats(category) {
+  if (stats[category] !== undefined) stats[category]++;
+  else stats.unknown++;
+  renderStats();
+}
+
+function renderStats(){
+  let html = "";
+  for (const key in stats) {
+    if (stats[key] > 0)
+      html += `<strong>${key}</strong>: ${stats[key]} lần<br>`;
+  }
+  if (html === "") html = "Chưa có dữ liệu.";
+  document.getElementById('stats').innerHTML = html;
+}
+
+// Highlight từ khóa
+function highlightKeywords(text, keywords) {
+  let result = text;
+  // sort keywords by length desc to avoid nested replacements
+  keywords.sort((a,b)=>b.length-a.length);
+  keywords.forEach(k => {
+    try{
+      const re = new RegExp(k.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'), "gi");
+      result = result.replace(re, `<mark>${k}</mark>`);
+    }catch(e){}
+  });
+  return result;
+}
+
+// Risk score
+function riskScore(category) {
+  const levels = {
+    meet: 7, photos: 6, info: 8, kidnap: 10, money: 6, gift: 5, grooming: 7,
+    otp: 9, hack: 8, fakeTeacher: 8, fakeFriend: 7, seduce: 7, blackmail: 9,
+    stalk: 8, job: 5, game: 4, escort: 7, fakeOffer: 4, privacy: 3, sexual: 10,
+    unknown: 2
+  };
+  return levels[category] || 1;
+}
+
+// Mapping (original categories)
+const mapping = [
+  {k: ['gặp', 'gặp mặt', 'hẹn gặp', 'gặp trực tiếp','ra quán','ra đón','đến nhà'], cat: 'meet'},
+  {k: ['gửi ảnh', 'yêu cầu ảnh', 'ảnh riêng','ảnh kín','send pic','nude'], cat: 'photos'},
+  {k: ['địa chỉ', 'số điện thoại', 'thông tin cá nhân', 'trường học','họ tên'], cat: 'info'},
+  {k: ['bắt cóc', 'đe dọa', 'bị dọa','tới nhà','tới trường'], cat: 'kidnap'},
+  {k: ['nạp thẻ', 'chuyển tiền', 'momo', 'hoàn tiền','chuyển khoản'], cat: 'money'},
+  {k: ['quà tặng', 'nhận quà', 'gift'], cat: 'gift'},
+  {k: ['groom', 'nịnh', 'thân thiết nhanh','thả thính'], cat: 'grooming'},
+  {k: ['otp', 'mã xác nhận','mã otp'], cat: 'otp'},
+  {k: ['link', 'liên kết', 'url lạ'], cat: 'hack'},
+  {k: ['giả giáo viên', 'giả danh thầy cô','giả thầy'], cat: 'fakeTeacher'},
+  {k: ['giả danh bạn', 'giả bạn bè','giả bạn'], cat: 'fakeFriend'},
+  {k: ['tán tỉnh', 'thả thính','tán tỉnh'], cat: 'seduce'},
+  {k: ['tống tiền', 'đòi tiền','đòi tiền'], cat: 'blackmail'},
+  {k: ['theo dõi', 'vị trí','theo dõi'], cat: 'stalk'},
+  {k: ['việc làm', 'làm thêm'], cat: 'job'},
+  {k: ['game', 'tài khoản game'], cat: 'game'},
+  {k: ['đưa về', 'đón hộ'], cat: 'escort'},
+  {k: ['ưu đãi', 'miễn phí 100%','ưu đãi'], cat: 'fakeOffer'},
+  {k: ['riêng tư', 'public','công khai'], cat: 'privacy'},
+  {k: ['nhạy cảm', 'quấy rối','gạ tình'], cat: 'sexual'}
+];
+
+// Semantic groups for higher-level understanding
+const semanticGroups = [
+  {label:'rủ gặp', items:['rủ đi chơi','ra ngoài','gặp riêng','hẹn gặp','qua đón','ra quán','gặp 1 tí','đi chơi','gặp mặt','gặp ngoài đời','đến nhà']},
+  {label:'xin ảnh', items:['gửi ảnh','ảnh riêng tư','ảnh kín','ảnh sexy','send pic','gửi hình','cho anh tấm hình','ảnh tự sướng','nude']},
+  {label:'đe dọa', items:['đe dọa','hăm doạ','dọa sẽ','tới trường','tới nhà','làm hại','công khai ảnh','tống tiền','tống tiền']},
+  {label:'lấy thông tin', items:['otp','mã otp','mã xác nhận','cccd','chứng minh','tài khoản ngân hàng','gửi mã','số điện thoại']},
+  {label:'dụ quà', items:['tặng quà','cho tiền','chuyển khoản','đổi ảnh lấy quà','nạp thẻ','kim cương','robux','gửi quà']}
+];
+
+// Simple normalizer
+function normalizeText(t){ return (t||'').toLowerCase(); }
+
+// Simple fuzzy: substring OR small char differences
+function fuzzyMatch(text, kw){
+  const t = normalizeText(text);
+  const k = normalizeText(kw);
+  if(t.includes(k)) return true;
+  // small edit distance approx (character differences)
+  const maxDiff = 2;
+  let diff = Math.abs(t.length - k.length);
+  if(diff > 6) return false;
+  for(let i=0;i<Math.min(t.length,k.length);i++){
+    if(t[i] !== k[i]) diff++;
+    if(diff > maxDiff) return false;
+  }
+  return diff <= maxDiff;
+}
+
+// Find category by semantic groups first, then mapping fuzzy
+function detectCategory(text){
+  const t = normalizeText(text);
+  // semantic groups
+  for(const g of semanticGroups){
+    for(const phrase of g.items){
+      if(t.includes(phrase)){
+        // map semantic label to category keys roughly
+        if(g.label==='rủ gặp') return 'meet';
+        if(g.label==='xin ảnh') return 'photos';
+        if(g.label==='đe dọa') return 'kidnap';
+        if(g.label==='lấy thông tin') return 'info';
+        if(g.label==='dụ quà') return 'gift';
+      }
+    }
+  }
+  // mapping fuzzy
+  for(const map of mapping){
+    for(const kw of map.k){
+      if(fuzzyMatch(t,kw)) return map.cat;
+    }
+  }
+  return 'unknown';
+}
+
+// Smart reply generator based on detected category and sentence
+function smartReply(text){
+  const cat = detectCategory(text);
+  switch(cat){
+    case 'meet':
+      return 'Có vẻ người đó đang cố rủ bạn gặp ngoài đời. Hãy trả lời: \"Mình không gặp người lạ đâu ạ.\" Sau đó chặn và báo người lớn.';
+    case 'photos':
+      return 'Nội dung giống hành vi xin ảnh riêng tư. Trả lời: \"Mình không gửi ảnh cá nhân.\" Lưu bằng chứng nếu họ tiếp tục.';
+    case 'kidnap':
+      return 'Tin nhắn có dấu hiệu đe dọa/bắt cóc. Giữ bình tĩnh, chụp màn hình, không trả lời và báo ngay cho người lớn/ cơ quan chức năng.';
+    case 'info':
+      return 'Đây là dấu hiệu cố gắng lấy thông tin. Tuyệt đối không cung cấp mã OTP/CCCD/ thông tin nhạy cảm.';
+    case 'gift':
+      return 'Có dấu hiệu dụ dỗ bằng quà/tài khoản ảo. Từ chối nhận và chặn họ.';
+    default:
+      // fallback: try to fuzzy-match against scenarios list (if any)
+      // if no match, give safe generic reply
+      return 'Hãy cẩn thận: không chia sẻ thông tin cá nhân, dừng trả lời, chặn và báo người lớn. Nếu nội dung gây sợ hãi, chụp màn hình lại và báo ngay.';
+  }
+}
+
+// Multi-sentence analyzer
+function analyzeLongText(text){
+  const parts = text.split(/[.!?\n]+/).map(s=>s.trim()).filter(Boolean);
+  let results = [];
+  let collectedKeywords = [];
+  let highestScore = 0;
+  for(const p of parts){
+    const reply = smartReply(p);
+    const cat = detectCategory(p);
+    updateStats(cat);
+    collectedKeywords = collectedKeywords.concat(collectMatchedKeywords(p));
+    highestScore = Math.max(highestScore, riskScore(cat));
+    results.push('• \"'+p+'\": '+reply);
+  }
+  return {summary: results.join('\n'), keywords: Array.from(new Set(collectedKeywords)), score: highestScore};
+}
+
+// helper to collect matched keywords (mapping + semantic groups)
+function collectMatchedKeywords(text){
+  const found = [];
+  const t = normalizeText(text);
+  for(const map of mapping){
+    for(const kw of map.k){
+      if(fuzzyMatch(t,kw)) found.push(kw);
+    }
+  }
+  for(const g of semanticGroups){
+    for(const phrase of g.items){
+      if(t.includes(phrase)) found.push(phrase);
+    }
+  }
+  return found;
+}
+
+// 1000+ scenario generator (lightweight)
+function generateBulkScenarios(){
+  const templates = [
+    {base:'Người lạ nhắn tin làm quen', kws:['người lạ','làm quen','kết bạn'], resp:'Người lạ làm quen, tránh gặp gỡ.',
+      cat:'meet'},
+    {base:'Xin ảnh riêng tư', kws:['xin ảnh','ảnh riêng','nude','send pic'], resp:'Xin ảnh riêng tư, không gửi.',
+      cat:'photos'},
+    {base:'Rủ ra ngoài gặp', kws:['gặp ngoài','ra ngoài','gặp riêng','hẹn gặp'], resp:'Rủ gặp ngoài đời, từ chối và báo người lớn.',
+      cat:'meet'},
+    {base:'Dọa khiến học sinh sợ', kws:['đe dọa','hăm dọa','tới trường'], resp:'Lời đe dọa, lưu bằng chứng và báo ngay.',
+      cat:'kidnap'},
+    {base:'Dụ nhận quà đổi thông tin', kws:['quà','tặng quà','gửi quà','kim cương'], resp:'Dụ quà, không nhận, chặn.',
+      cat:'gift'}
+  ];
+  const arr = [];
+  for(let i=1;i<=1000;i++){
+    const t = templates[i % templates.length];
+    arr.push({
+      id: 's-'+Math.random().toString(36).slice(2,9),
+      title: t.base+' #'+i,
+      keywords: t.kws.concat(['tình huống '+i,'case '+i]),
+      response: t.resp,
+      category: t.cat
+    });
+  }
+  return arr;
+}
+
+const generatedScenarios = generateBulkScenarios();
+
+// Challenge generator: pick from generatedScenarios
+function generateScenario(){
+  const s = generatedScenarios[Math.floor(Math.random()*generatedScenarios.length)];
+  const box = document.getElementById('scenarioBox');
+  box.style.display = "block";
+  box.innerHTML = '<strong>'+s.title+'</strong><div style=\"margin-top:8px\">'+s.response+'</div>';
+}
+
+// Append UI messages
+const chatBox = document.getElementById('chatBox');
+function appendUser(text) {
+  const d = document.createElement('div');
+  d.className = 'user';
+  d.innerText = text;
+  chatBox.appendChild(d);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+function appendBotHTML(html) {
+  const d = document.createElement('div');
+  d.className = 'bot';
+  d.innerHTML = html;
+  chatBox.appendChild(d);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+// Analyze & reply on send
+function sendMessage() {
+  const text = document.getElementById('userInput').value.trim();
+  if(!text) return;
+  appendUser(text);
+  document.getElementById('userInput').value = '';
+
+  // if multi-sentence, analyze per sentence
+  const parts = text.split(/[.!?\n]+/).map(s=>s.trim()).filter(Boolean);
+  if(parts.length > 1){
+    const res = analyzeLongText(text);
+    const highlighted = highlightKeywords(text, res.keywords);
+    appendBotHTML(`<div>${res.summary.replace(/\n/g,'<br>')}</div><hr><div>👉 Từ khóa phát hiện: ${highlighted}</div><div style="margin-top:8px"><span class='risk-score'>Mức độ nguy hiểm (tổng quan): ${res.score}/10</span></div>`);
+    return;
+  }
+
+  // single sentence: detect and reply smartly
+  const category = detectCategory(text);
+  updateStats(category);
+  const rep = smartReply(text);
+  const kws = collectMatchedKeywords(text);
+  const highlighted = highlightKeywords(text, kws);
+  const score = riskScore(category);
+  appendBotHTML(`${rep}<br><br>👉 <u>Từ khóa nguy hiểm phát hiện</u>: ${highlighted}<br><div style="margin-top:8px"><span class='risk-score'>Mức độ nguy hiểm: ${score}/10</span></div>`);
+}
+
+// collect matched keywords for highlight
+function collectMatchedKeywords(text){
+  return collectMatchedKeywords_impl(text);
+}
+function collectMatchedKeywords_impl(text){
+  return collectMatchedKeywords_raw(text);
+}
+function collectMatchedKeywords_raw(text){
+  return (function(t){
+    const found=[];
+    for(const map of mapping){
+      for(const kw of map.k){
+        if(fuzzyMatch(t,kw)) found.push(kw);
+      }
+    }
+    for(const g of semanticGroups){
+      for(const phrase of g.items){
+        if(t.includes(phrase)) found.push(phrase);
+      }
+    }
+    return found;
+  })(normalizeText(text));
+}
+
+// Events
+document.getElementById('sendBtn').addEventListener('click', sendMessage);
+document.getElementById('userInput').addEventListener('keydown', e=>{ if(e.key==='Enter') sendMessage(); });
+document.getElementById('challengeBtn').addEventListener('click', generateScenario);
+
+// initial boot message
+appendBotHTML('Xin chào! Tôi sẽ giúp bạn nhận diện hành vi nguy hiểm online. Nhập tin nhắn để thử nghiệm.');
+</script>
+
+</body>
+</html>
